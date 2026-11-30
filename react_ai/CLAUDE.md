@@ -30,6 +30,7 @@ src/
 ├── types/harmony.d.ts          # Typings for window.Loader, Player API, mframe structures
 ├── store/templateStore.ts      # Zustand store (components, isStarted, getParam)
 ├── services/
+│   ├── harmony-media.ts        # Harmony editor preview: host detection, media ids → files via the Harmony REST API
 │   ├── template-loader.ts      # window.Loader lifecycle wrapper (init, ready, start, finish)
 │   └── api/
 │       ├── playback.ts         # Playback API (openMediaInZone, createCustomZone, etc.)
@@ -46,7 +47,8 @@ src/
 │   ├── ErrorBoundary.tsx       # Catches render errors, reports them via Loader.error()
 │   └── ErrorScreen.tsx         # Error UI (init + render errors): message, browser, stack; keeps DebugModal visible
 ├── hooks/
-│   └── useConsoleCapture.ts    # Module-level console.log/warn/error + uncaught error capture (installed in main.tsx) + hook
+│   ├── useConsoleCapture.ts    # Module-level console.log/warn/error + uncaught error capture (installed in main.tsx) + hook
+│   └── useHarmonyMedia.ts      # Editor preview only: media ids → [{ id, name, description, kind, url }]
 ├── config/
 │   └── design.ts               # DESIGN_WIDTH / DESIGN_HEIGHT (single source for Sass + JS)
 ├── utils/
@@ -74,7 +76,7 @@ Initialization order in `App.tsx` is **mandatory**:
 
 Three layers, each showing the browser version from the user agent (the engine the player really uses):
 
-- **The app did not start** (the bundle failed to load or parse, e.g. syntax too new for the engine): the inline ES5 script in `main.html` collects `error` / `unhandledrejection` events with file, line, column and stack into `window.mvCrashReport`. On a player (a `data` URL parameter; the Harmony editor and the dev server have none), if `main.tsx` has not set `mvCrashReport.started` within 15 s, it prints the browser, UA, URL and the errors over the page (and takes the overlay down if the app starts later after all). Keep the script plain ES5 (no trailing commas in calls either) and outside the bundle; the bundle itself must start without it, so guard every `window.mvCrashReport` access.
+- **The app did not start** (the bundle failed to load or parse, e.g. syntax too new for the engine): the inline ES5 script in `main.html` collects `error` / `unhandledrejection` events with file, line, column and stack into `window.mvCrashReport`. On a player (a `data` URL parameter and no Harmony host: the Harmony editor passes `data` too, the dev server has none), if `main.tsx` has not set `mvCrashReport.started` within 15 s, it prints the browser, UA, URL and the errors over the page (and takes the overlay down if the app starts later after all). Keep the script plain ES5 (no trailing commas in calls either) and outside the bundle; the bundle itself must start without it, so guard every `window.mvCrashReport` access.
 - **Init or render crash:** `ErrorScreen` (from the `bootstrap()` catch in `App.tsx` or from `ErrorBoundary`) with the message, browser and stack trace.
 - **Uncaught errors after the start** (event handlers, timers, promises, resources that failed to load): an `ERR` entry in `DebugModal`, only when `debug.enabled` is on. They do not replace the screen. Errors collected before the bundle ran are listed there too.
 

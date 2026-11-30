@@ -134,7 +134,8 @@ parameters are known and `debug.enabled` is `false`, the capture is uninstalled 
 - **The app does not start at all** (the bundle failed to load or parse, e.g. its syntax is too new
   for the player's engine): a small script in `main.html` prints the browser, the URL and every
   error with its file and line over the page, 15 s after load. It does this only on a player (a
-  `data` parameter in the URL), not in the dev server or the Harmony editor.
+  `data` parameter in the URL and no Harmony host), not in the dev server or the Harmony editor
+  (which passes `data` too).
 
 Stack traces of a build point into the minified `index-legacy-*.js`. `npm run build` removes the
 `.map` files; to resolve a trace, check out the same commit and run `npm run build:simple`.
