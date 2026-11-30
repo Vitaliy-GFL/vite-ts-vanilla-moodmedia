@@ -4,6 +4,7 @@ import { P2PClient } from "@visualsolutions/player-api/p2p";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useConsoleCapture, type LogLevel } from "@/hooks/useConsoleCapture";
+import { HARMONY_ORIGIN } from "@/services/harmony-media";
 import { useTemplateStore } from "@/store/templateStore";
 import { BROWSER } from "@/utils/browser";
 
@@ -36,9 +37,9 @@ interface Size {
   w: number;
   h: number;
 }
-// A player opens the template with a `data` URL parameter; the Harmony editor and the dev server
-// have none (the same check as the crash reporter in main.html).
-const ON_PLAYER = /[?&]data(=|&|#|$)/.test(location.href);
+// A player opens the template with a `data` URL parameter, and so does the Harmony editor, so a
+// page under a Harmony host is not a player (the crash reporter in main.html checks the same way).
+const ON_PLAYER = !HARMONY_ORIGIN && /[?&]data(=|&|#|$)/.test(location.href);
 
 // `big`: opens expanded over most of the screen, on a player only (in the editor preview it would
 // cover the template). ErrorScreen leaves it off so the error stays readable.

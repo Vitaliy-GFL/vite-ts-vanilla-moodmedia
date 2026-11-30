@@ -37,6 +37,12 @@ Thin layers over the wrappers, in this repo:
   const playlistId = useTemplateStore((s) => s.getParam<number[]>("menu", "playlist")?.[0]);
   const images = usePlaylistMedia(playlistId);
   ```
+- **`useHarmonyMedia(ids)`** (`src/hooks/useHarmonyMedia.ts`, over `src/services/harmony-media.ts`) — the media of a `mediaReference` param in the **Harmony editor preview**, where there is no player: a player zone stays empty there and `getPlaylistItems` gets no answer. Takes the param value as is (every id, in order) and returns `{ id, name, description, kind: "video" | "image", url }[]`: a video or an image is one file, a playlist gives its items, nested playlists too. The hook only looks the files up; playing them (`<video>`/`<img>`, a loop, timing) is up to the template. How: when the page runs under `harmony.moodmedia.com` / `harmony.tcov5.com` (its URL, referrer or ancestor origins; `HARMONY_ORIGIN`), it calls the REST API with the editor's own session (`fetch` with `credentials: "include"`, no login of its own): `GET /v6/media/{id}`, for a playlist (media type 13/32/38) `GET /v6/playlist/{id}`; the `url` is the original file, `/v5/medias/{contentId}/parts/{contentId}.{ext}`. Do not tell the editor from a player by the `data` URL parameter: the editor passes it too. Empty on a player, on the dev server and until the first lookup resolves (when the ids change, the previous files stay until the new ones arrive); each file found is logged as `[harmony-media] id - name`, failures as warnings/errors, and an id that fails is left out. Only files with a video (mp4/webm/mov/m4v) or image (jpg/jpeg/png/gif/webp) extension are returned. An `id` is not unique (a file repeated in a playlist comes back each time), so key elements by position. The lookup runs again only when the ids change: a playlist edited in Harmony under the same id shows its new items after the preview reloads.
+
+  ```tsx
+  const ids = useTemplateStore((s) => s.getParam<number[]>("media", "items"));
+  const previewMedia = useHarmonyMedia(ids); // [] on a player: use the player zone / usePlaylistMedia there
+  ```
 - **`getPlayerParams(defaults, timeoutMs = 5000)`** (`src/utils/playerParams.ts`) — `getPlayerParameters` with a default per key: a missing (null/empty) key gets its default, and so does every key when the player does not answer in time (the editor preview and the dev server may never answer).
 
   ```ts

@@ -7,7 +7,8 @@
     <script>
       // Crash reporter. Plain ES5 and outside the bundle on purpose: it has to work when the bundle
       // itself fails to parse on an old engine. It collects every uncaught error with its file, line
-      // and stack. On a player (a `data` URL parameter; the Harmony editor has none), if the app has
+      // and stack. On a player (a `data` URL parameter and no Harmony host: the editor passes `data`
+      // too; the hosts are those of HARMONY_HOSTS in src/services/harmony-media.ts), if the app has
       // not started within 15 s, it prints the browser, the URL and the errors over the page, and
       // sends them once to template-logs-api if remote debug is on for the device. After the start
       // the bundle takes the errors into DebugModal and remote debug (see useConsoleCapture.ts).
@@ -99,7 +100,15 @@
         }
 
         setTimeout(function () {
-          if (report.started || !/[?&]data(=|&|#|$)/.test(location.href)) return;
+          // The host of the page, its referrer or an ancestor frame: HARMONY_HOSTS in harmony-media.ts.
+          var candidates = [location.href, document.referrer].concat(
+            location.ancestorOrigins ? [].slice.call(location.ancestorOrigins) : []
+          );
+          var inHarmony = false;
+          for (var i = 0; i < candidates.length; i++) {
+            if (/^https?:\/\/harmony\.(moodmedia|tcov5)\.com(\/|:|$)/.test(candidates[i])) inHarmony = true;
+          }
+          if (report.started || inHarmony || !/[?&]data(=|&|#|$)/.test(location.href)) return;
           sendCrash();
           var box = document.createElement("pre");
           box.style.cssText =

@@ -53,6 +53,7 @@ src/
 ├── App.tsx                     # Main component with lifecycle initialization
 ├── store/templateStore.ts      # Zustand store (components, isStarted, getParam)
 ├── services/
+│   ├── harmony-media.ts        # Harmony editor preview: host detection, media ids → files via the Harmony REST API
 │   ├── network-log.ts          # Request log: fetch/XHR/media loads, failures to console.warn (imported first)
 │   ├── remote-collectors.ts    # Remote debug commands: state, playlists, params, requests, dom, perf, storage, reload
 │   ├── remote-debug.ts         # REMOTE_DEBUG device param → logs + heartbeat to template-logs-api, runs commands
@@ -69,6 +70,7 @@ src/
 ├── hooks/
 │   ├── useConsoleCapture.ts    # Module-level console.log/warn/error + uncaught error capture (installed in main.tsx) + hook
 │   ├── useFeed.ts              # Polls a JSON feed (VITE_FEEDS_BASE + path); keeps the last good data on errors
+│   ├── useHarmonyMedia.ts      # Editor preview only: media ids → [{ id, name, description, kind, url }]
 │   └── usePlaylistMedia.ts     # Harmony playlist → { description: media URL }; DEV_MEDIA on the dev server
 ├── config/
 │   ├── design.ts               # DESIGN_WIDTH / DESIGN_HEIGHT (single source for Sass + JS)
@@ -101,7 +103,7 @@ Initialization order in `App.tsx` is **mandatory**:
 
 Three layers, each showing the browser version from the user agent (the engine the player really uses). With the device parameter `REMOTE_DEBUG` set, all three also reach template-logs-api (see `docs/player-api.md`, "Remote debug"):
 
-- **The app did not start** (the bundle failed to load or parse, e.g. syntax too new for the engine): the inline ES5 script in `main.html` collects `error` / `unhandledrejection` events with file, line, column and stack into `window.mvCrashReport`. On a player (a `data` URL parameter; the Harmony editor and the dev server have none), if `main.tsx` has not set `mvCrashReport.started` within 15 s, it prints the browser, UA, URL and the errors over the page (and takes the overlay down if the app starts later after all), and sends them once to template-logs-api when remote debug is on (key from `window.Player.getParameter("REMOTE_DEBUG")` or the last one the bundle saw). Keep the script plain ES5 (no trailing commas in calls either) and outside the bundle; the bundle itself must start without it, so guard every `window.mvCrashReport` access.
+- **The app did not start** (the bundle failed to load or parse, e.g. syntax too new for the engine): the inline ES5 script in `main.html` collects `error` / `unhandledrejection` events with file, line, column and stack into `window.mvCrashReport`. On a player (a `data` URL parameter and no Harmony host: the Harmony editor passes `data` too, the dev server has none), if `main.tsx` has not set `mvCrashReport.started` within 15 s, it prints the browser, UA, URL and the errors over the page (and takes the overlay down if the app starts later after all), and sends them once to template-logs-api when remote debug is on (key from `window.Player.getParameter("REMOTE_DEBUG")` or the last one the bundle saw). Keep the script plain ES5 (no trailing commas in calls either) and outside the bundle; the bundle itself must start without it, so guard every `window.mvCrashReport` access.
 - **Init or render crash:** `ErrorScreen` (from the `bootstrap()` catch in `App.tsx` or from `ErrorBoundary`) with the message, browser and stack trace.
 - **Uncaught errors after the start** (event handlers, timers, promises, resources that failed to load): an `ERR` entry in `DebugModal`, only when `debug.enabled` is on (and sent by remote debug when that is on). They do not replace the screen. Errors collected before the bundle ran are listed there too.
 
