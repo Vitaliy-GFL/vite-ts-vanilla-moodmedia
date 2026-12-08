@@ -57,6 +57,7 @@ The `renderType` column lists valid values for `typeOptions.renderType`.
 | `color`          | string               | —                                                            | Hex color, e.g. `"#ff0000"` (no alpha — see Device constraints)   |
 | `select`         | string               | `renderType: "radio"`, `values: string[]`                     | Single choice. Other renderTypes (`btngroup`, `fontSelect`, `fontSize`, `images`) render broken in the Harmony editor — do not use |
 | `imageReference` | `string[]`           | —                                                            | Image paths picked via Harmony UI                                 |
+| `audioReference` | `string[]`           | —                                                            | Audio file picked via Harmony UI; on a player the value is the path, e.g. `["../1501505_flip.mp3"]`, ready for `new Audio()` |
 | `mediaReference` | `number[]`           | —                                                            | Media IDs, used with `getPlaylistItems`                           |
 | `array`          | `string[]`           | —                                                            | Free-form list of user-entered strings                            |
 | `separator`      | boolean (unused)     | —                                                            | Visual group header, not a data param. Groups the params that follow it — until the next `separator` or the end of the component |
