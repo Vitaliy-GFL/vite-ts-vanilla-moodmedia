@@ -55,7 +55,8 @@ function main() {
   if (!file || !values.device)
     throw new Error("usage: sign <file.js> --device <id> [--ttl <min>] | sign --init <name>");
   const keyFile = join(KEY_DIR, "key.pem");
-  if (statSync(keyFile).mode & 0o077) throw new Error(`${keyFile} is readable by group or others: chmod 600 it`);
+  // Windows reports every file as 0o666: access there is set by ACLs (the user profile is private).
+  if (process.platform !== "win32" && statSync(keyFile).mode & 0o077) throw new Error(`${keyFile} is readable by group or others: chmod 600 it`);
   const code = readFileSync(file, "utf8");
   const envelope = signScript({
     code,
@@ -77,6 +78,10 @@ function main() {
   console.log(envelope);
   if (process.platform === "darwin") {
     execFileSync("pbcopy", { input: envelope });
+    console.error("copied to the clipboard");
+  } else if (process.platform === "win32" && /^[\x20-\x7e]*$/.test(envelope)) {
+    // clip.exe reads stdin in the console code page: non-ASCII code would change and break the signature.
+    execFileSync("clip", { input: envelope });
     console.error("copied to the clipboard");
   }
 }
