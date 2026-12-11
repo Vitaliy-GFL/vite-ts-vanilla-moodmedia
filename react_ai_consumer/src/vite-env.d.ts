@@ -16,4 +16,9 @@ interface Window {
     started: boolean;
     onError: ((text: string) => void) | null;
   };
+  // Debug handle for signed remote scripts: the Zustand store and React hook values.
+  mvDebug?: {
+    store: typeof import("@/store/templateStore").useTemplateStore;
+    hooks: typeof import("@/services/debug-handle").readHooks;
+  };
 }

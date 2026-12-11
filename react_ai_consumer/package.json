@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.5.0",
   "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
   "scripts": {
     "dev": "vite",
     "lint": "oxlint .",
@@ -11,13 +14,16 @@
     "preview": "vite preview",
     "build": "npm run lint && npm run fmt:check && tsc -b && vite build && node scripts/compile.mjs",
     "build:simple": "tsc -b && vite build",
-    "compile": "node scripts/compile.mjs"
+    "compile": "node scripts/compile.mjs",
+    "sign": "node scripts/sign-script.mjs",
+    "test": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "@visualsolutions/player-api": "^1.2.0",
     "mtemplate-loader": "^2.0.40",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
+    "tweetnacl": "^1.0.3",
     "zustand": "^5.0.12"
   },
   "overrides": {

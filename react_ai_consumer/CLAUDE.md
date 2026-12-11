@@ -55,7 +55,10 @@ src/
 ├── services/
 │   ├── harmony-media.ts        # Harmony editor preview: host detection, media ids → files via the Harmony REST API
 │   ├── network-log.ts          # Request log: fetch/XHR/media loads, failures to console.warn (imported first)
-│   ├── remote-collectors.ts    # Remote debug commands: state, playlists, params, requests, dom, perf, storage, reload
+│   ├── debug-handle.ts         # window.mvDebug for signed scripts: Zustand store + hooks(selector) (React internals)
+│   ├── remote-collectors.ts    # Remote debug commands: state, playlists, params, requests, dom, perf, storage, reload, eval
+│   ├── remote-eval-core.ts     # Signed eval: verifyScript (Ed25519), runCode, ran-ids helpers
+│   ├── remote-eval.ts          # Signed eval: device id (mvRemoteDeviceId), runEval, ran ids (mvRemoteEvalIds)
 │   ├── remote-debug.ts         # REMOTE_DEBUG device param → logs + heartbeat to template-logs-api, runs commands
 │   └── template-loader.ts      # window.Loader lifecycle wrapper (init, ready, start, finish)
 ├── components/
@@ -74,8 +77,10 @@ src/
 │   └── usePlaylistMedia.ts     # Harmony playlist → { description: media URL }; DEV_MEDIA on the dev server
 ├── config/
 │   ├── design.ts               # DESIGN_WIDTH / DESIGN_HEIGHT (single source for Sass + JS)
+│   ├── remoteEval.ts           # SIGNERS: public keys allowed to run remote eval; empty = off (edit = rebuild + republish)
 │   └── devMedia.ts             # Dev-only stand-in for playlists (files in /dev-media, never in the build)
 ├── utils/
+│   ├── jsonSafe.ts             # toJsonSafe() — values to JSON-safe form (cycles, DOM, functions)
 │   ├── browser.ts              # BROWSER — engine version from the user agent ("Chrome 74.0.3729.136")
 │   ├── playerParams.ts         # getPlayerParams() — player (site) parameters with defaults and a timeout
 │   ├── px.ts                   # JS px-to-vw/vh helpers (viewport + aspect-relative)
@@ -139,4 +144,6 @@ Tooling: **oxlint** (linter, `.oxlintrc.json`) and **oxfmt** (formatter, `.oxfmt
 - `npm run build` — lint + fmt check + tsc + vite build + `mtemplate compile` (via `scripts/compile.mjs`) → zip
 - `npm run build:simple` — tsc + vite build only (no `mtemplate`)
 - `npm run lint` — oxlint
+- `npm run sign -- --init <name>` / `npm run sign -- <file.js> --device <id>` — key setup / signed script for remote `eval` (see `docs/player-api.md`)
+- `npm test` — node tests of the sign/verify round trip
 - `npm run fmt` / `npm run fmt:check` — oxfmt format / check

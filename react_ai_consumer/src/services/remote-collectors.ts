@@ -3,12 +3,14 @@ import { areMediaFilesAvailable, getPlaylistItems } from "@visualsolutions/playe
 
 import { getCapturedEntries } from "@/hooks/useConsoleCapture";
 import { getRequests } from "@/services/network-log";
+import { getDeviceId, PROTECTED_STORAGE, removeProtected, runEval } from "@/services/remote-eval";
+import { assertWritableKey } from "@/services/remote-eval-core";
 import { useTemplateStore } from "@/store/templateStore";
 import { BROWSER } from "@/utils/browser";
 
-// What remote debug can be asked for from the template-logs page. A fixed list: a command only
-// names one of these, nothing is ever evaluated. Each result stays under RESULT_BYTES of UTF-8 (the
-// service takes ≤ 64 KB).
+// What remote debug can be asked for from the template-logs page. A fixed list of collectors, plus
+// `eval`, which runs only scripts signed by a key in SIGNERS (see remote-eval.ts). Each result
+// stays under RESULT_BYTES of UTF-8 (the service takes ≤ 64 KB).
 
 // Bytes of UTF-8: the service limit is in bytes, and menus are often not ASCII.
 export const RESULT_BYTES = 60_000;
@@ -42,6 +44,7 @@ export function collectState(): Record<string, unknown> {
   }
   const state: Record<string, unknown> = {
     version: __APP_VERSION__,
+    deviceId: getDeviceId(),
     browser: BROWSER,
     userAgent: navigator.userAgent,
     screen: `${screen.width}x${screen.height}`,
@@ -223,7 +226,7 @@ async function collectPerf(): Promise<Record<string, unknown>> {
 const STORAGE_VALUE_CHARS = 2_000;
 // Remote debug's own items survive a clear: without them the device would forget its key for a
 // minute and lose the entries not sent yet.
-const KEPT_ON_CLEAR = ["mvRemoteDebugKey", "mvRemoteDebugBuffer"];
+const KEPT_ON_CLEAR = ["mvRemoteDebugKey", "mvRemoteDebugBuffer", ...PROTECTED_STORAGE];
 
 interface StorageItem {
   name: string;
@@ -264,16 +267,18 @@ function storageListing(): { items: StorageItem[]; totalBytes: number; kept: str
   return result;
 }
 
+// Removes every other key instead of clear() and restore: another template of the same origin may
+// write a kept key (a script id) meanwhile, and a restored old copy would drop it.
 function clearStorage(): void {
-  const kept = KEPT_ON_CLEAR.map((name) => [name, localStorage.getItem(name)] as const);
-  localStorage.clear();
-  for (const [name, value] of kept) if (value !== null) localStorage.setItem(name, value);
+  const names: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) names.push(localStorage.key(i)!);
+  for (const name of names) if (!KEPT_ON_CLEAR.includes(name)) localStorage.removeItem(name);
 }
 
 export interface Command {
   id: string;
   type: string;
-  args?: { keys?: string[]; name?: string; value?: string };
+  args?: { keys?: string[]; name?: string; value?: string; script?: string };
 }
 
 export interface CommandResult {
@@ -317,19 +322,22 @@ export async function runCommand(command: Command): Promise<CommandResult> {
         data = storageListing();
         break;
       case "storage-set":
-        if (command.args?.name === undefined || command.args.value === undefined)
+        if (typeof command.args?.name !== "string" || typeof command.args.value !== "string")
           throw new Error("needs name and value");
-        localStorage.setItem(command.args.name, command.args.value);
+        localStorage.setItem(assertWritableKey(command.args.name, PROTECTED_STORAGE), command.args.value);
         data = storageListing();
         break;
       case "storage-remove":
-        if (command.args?.name === undefined) throw new Error("needs name");
-        localStorage.removeItem(command.args.name);
+        localStorage.removeItem(assertWritableKey(command.args?.name, removeProtected()));
         data = storageListing();
         break;
       case "storage-clear":
         clearStorage();
         data = storageListing();
+        break;
+      case "eval":
+        if (!command.args?.script) throw new Error("needs script");
+        data = await runEval(command.args.script);
         break;
       default:
         return { id: command.id, ok: false, error: `unknown command ${command.type}: update the template` };

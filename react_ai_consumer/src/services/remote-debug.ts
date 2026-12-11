@@ -2,6 +2,7 @@ import { getPlayerParameters } from "@visualsolutions/player-api/player-params";
 
 import { getCapturedEntries, subscribeEntries, type LogEntry } from "@/hooks/useConsoleCapture";
 import { collectState, runCommand, utf8Length, type Command, type CommandResult } from "@/services/remote-collectors";
+import { getDeviceId } from "@/services/remote-eval";
 import { markRemoteReload, startsAfterReload } from "@/services/template-loader";
 
 // Remote debug: while the device parameter REMOTE_DEBUG is non-empty, the template sends its
@@ -141,6 +142,10 @@ async function runQueue(): Promise<void> {
   running = true;
   const gen = generation;
   while (queue.length > 0) {
+    // oxlint-disable-next-line no-await-in-loop
+    await new Promise((r) => setTimeout(r, 0)); // let the page render between commands
+    // Switched off meanwhile: switchOff emptied the queue, nothing more may run.
+    if (gen !== generation || queue.length === 0) break;
     const command = queue.shift()!;
     // oxlint-disable-next-line no-await-in-loop
     let result = await runCommand(command);
@@ -159,9 +164,16 @@ async function runQueue(): Promise<void> {
   if (gen === generation) void send();
 }
 
+// At most this many new commands from one answer; the rest are dropped unseen, so a server that
+// resends them later is still served.
+const MAX_NEW_COMMANDS = 10;
+
 function enqueue(commands: Command[]): void {
+  let added = 0;
   for (const command of commands) {
     if (seen.has(command.id)) continue;
+    if (added >= MAX_NEW_COMMANDS) break;
+    added++;
     seen.add(command.id);
     queue.push(command);
   }
@@ -175,6 +187,8 @@ type Body = {
   version: string;
   entries: { t: number; level: Buffered["level"]; msg: string }[];
   state?: Record<string, unknown>;
+  // This screen's device id: the service hands an eval only to the device it was signed for.
+  device: string;
   results?: CommandResult[];
 };
 
@@ -199,6 +213,7 @@ function buildBody(): { body: Body; items: Buffered[]; sentResults: CommandResul
     version: first?.version ?? __APP_VERSION__,
     entries: items.map(({ t, level, msg }) => ({ t, level, msg })),
     ...(withState ? { state: collectState() } : {}),
+    device: getDeviceId(),
     ...(sentResults.length > 0 ? { results: sentResults } : {}),
   });
   let body = make();

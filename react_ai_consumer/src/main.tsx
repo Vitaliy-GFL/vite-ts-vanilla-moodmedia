@@ -7,10 +7,12 @@ import "mtemplate-loader/release/js/template-loader.js";
 
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { installConsoleCapture } from "@/hooks/useConsoleCapture";
+import { installDebugHandle } from "@/services/debug-handle";
 
 import App from "./App";
 
 installConsoleCapture();
+installDebugHandle();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
