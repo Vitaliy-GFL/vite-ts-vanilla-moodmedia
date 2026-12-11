@@ -44,6 +44,18 @@ function findCurrent(fiber: Fiber): Fiber {
   return cur;
 }
 
+// useEffect/useLayoutEffect store an effect object ({ tag, create, deps, inst, next }) linked into a ring
+// with the other effects: noise for debugging, shown as one marker.
+function isEffect(v: unknown): boolean {
+  if (!v || typeof v !== "object") return false;
+  const e = v as { tag?: unknown; create?: unknown; inst?: unknown };
+  try {
+    return typeof e.tag === "number" && typeof e.create === "function" && "inst" in e;
+  } catch {
+    return false; // revoked Proxy, throwing getter: left to toJsonSafe
+  }
+}
+
 export function readHooks(target: string | Element): { component: string | null; hooks: unknown[] } {
   const el = typeof target === "string" ? document.querySelector(target) : target;
   if (!el) throw new Error(`no element for ${String(target)}`);
@@ -56,7 +68,7 @@ export function readHooks(target: string | Element): { component: string | null;
   const hooks: unknown[] = [];
   let hook = fiber.memoizedState as { memoizedState: unknown; next: unknown } | null;
   while (hook) {
-    hooks.push(toJsonSafe(hook.memoizedState));
+    hooks.push(isEffect(hook.memoizedState) ? "[effect]" : toJsonSafe(hook.memoizedState));
     hook = hook.next as typeof hook;
   }
   return { component: nameOf(fiber.type), hooks };
